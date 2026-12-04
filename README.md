@@ -158,6 +158,22 @@ uv run pytest
 - A push that moves any bubble to row 15 loses at once, even a bubble that is left hanging and would drop, as `addOneRow` checks before `markHangingClusters`.
 - Not modelled: animation timing. The game tests the ceiling and the collisions in the order of its internal bubble array, but that order cannot change a landing: the newest array entry is the bubble waiting in the queue, except right after a push, and then row 0 is full and the ceiling cannot be reached.
 
+## Training the decider (RL on teacher values)
+
+`bubbleshooter/train/` fine-tunes the model with LoRA on schema-2 teacher datasets (`sim/dataset.py`). Every record holds the rollouts of all four shortlisted cells, so each position is a full-information bandit: the value of every answer is known, and no sampling or simulator is needed during training. Needs a CUDA GPU (about 16-24 GB for Qwen3-4B in bf16; add `--grad-checkpointing` if memory is short) and `uv sync --group train`.
+
+- `python -m bubbleshooter.train.bandit`: the main option. A softmax over the log-probabilities of the four JSON answers is the policy; the loss maximises its expected advantage (the teacher value minus the mean, in units of the rollouts' standard error), with a KL term to the starting model and a term that keeps probability on the four valid answers. Positions whose candidates are all within `--min-z` SE of each other are dropped as noise. Games are split into train and holdout by seed; the log reports holdout accuracy against the teacher, agreement with the rule and mean regret (teacher value lost), next to the rule's own numbers.
+- `python -m bubbleshooter.train.dpo`: DPO on (best, clearly worse) pairs, `--dry-run` only counts them.
+- `python -m bubbleshooter.sim.dagger`: the trained model (served at `MODEL_URL`) plays, the teacher labels the positions it reaches; train again on teacher + dagger files.
+
+```bash
+uv run --group train python -m bubbleshooter.train.bandit --data "datasets/teacher_v2_*.jsonl" --out runs/bandit_v1 --merge-out runs/bandit_v1/merged
+uv run --group fast python -m bubbleshooter.sim.dagger --games 8 --seed-start 5001 --out datasets/dagger_r1_s5001-5008.jsonl
+uv run --group train python -m bubbleshooter.train.bandit --data "datasets/*.jsonl" --init-adapter runs/bandit_v1/adapter --out runs/bandit_v2
+```
+
+`--init-adapter` starts from an existing LoRA (for example an SFT run) and makes it the KL reference. The merged model is converted to GGUF (llama.cpp `convert_hf_to_gguf.py`) to serve it in LM Studio.
+
 ## Inspect what the bot sees
 
 Print the detected grid, shooter color and chosen shot for a saved canvas screenshot:
@@ -180,6 +196,7 @@ bubbleshooter/
   browser.py             browser launch, screenshots, clicks, page recovery
   game.py                game loop, game-over detection, status report
   sim/                   headless game engine and batch runner
+  train/                 decider fine-tuning (offline bandit, DPO)
 tests/                   engine unit tests
 tools/inspect_frame.py   debugging helper
 ```

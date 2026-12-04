@@ -16,6 +16,13 @@ dev = [
 fast = [
     "numba>=0.68.1",
 ]
+train = [
+    "torch>=2.6",
+    "transformers>=4.51",
+    "peft>=0.15",
+    "trl>=0.19",
+    "datasets>=3.0",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
