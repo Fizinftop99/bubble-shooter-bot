@@ -32,6 +32,7 @@ option orders or the starting policy must match (REFERENCE_KEYS); lr, beta, epoc
 import argparse
 import glob
 import json
+import logging
 import os
 import random
 import shutil
@@ -52,6 +53,9 @@ from ..sim.prompts import prompt_from_record
 # which needs a publisher check against the Hub API and crashes the run when that API refuses (429 without a token).
 # The local flash-linear-attention kernels are used either way.
 os.environ.setdefault("USE_HUB_KERNELS", "NO")
+# causal_conv1d has no Windows build; its torch fallback costs ~4% of a step (measured), so the warning only adds noise
+logging.getLogger("transformers.integrations.hub_kernels").addFilter(
+    lambda record: "causal_conv1d" not in record.getMessage())
 
 LETTERS = "ABCDEFGHIJ"  # decider-ai's narrow labels: up to 10 options render as "(A) ..", one token per letter
 
