@@ -9,7 +9,7 @@ from bubbleshooter.game import GameLoop
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Bubble Shooter bot")
-    parser.add_argument("--decider", choices=("rule", "model"), help="who picks each shot (default: DECIDER from .env, else rule)")
+    parser.add_argument("--decider", choices=("rule", "model", "teacher"), help="who picks each shot (default: DECIDER from .env, else rule)")
     return parser.parse_args()
 
 

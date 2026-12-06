@@ -256,7 +256,12 @@ def make_decider(settings, weights=None, with_log=True):
     cfg = settings.decider
     if cfg.decider == "rule":
         return RuleDecider(weights)
-    if cfg.decider != "model":
-        raise ValueError(f"unknown decider {cfg.decider!r}; use 'rule' or 'model'")
-    log = DecisionLog(cfg.decision_log_dir) if with_log and cfg.decision_log_dir else None
+    if cfg.decider not in ("model", "teacher"):
+        raise ValueError(f"unknown decider {cfg.decider!r}; use 'rule', 'model' or 'teacher'")
+    log = DecisionLog(cfg.decision_log_dir, label=cfg.decider) if with_log and cfg.decision_log_dir else None
+    if cfg.decider == "teacher":
+        from .sim.live_teacher import LiveTeacherDecider, teacher_config  # the simulator imports this module
+
+        teacher = teacher_config(cfg.teacher_rollouts, cfg.teacher_depth, CANDIDATES_SHOWN, cfg.teacher_outcome)
+        return LiveTeacherDecider(weights, teacher, log=log)
     return ModelDecider(weights, cfg, log=log)

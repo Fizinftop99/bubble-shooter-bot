@@ -68,6 +68,11 @@ class DeciderSettings:
     model_timeout_s: float = 3.0
     model_warmup_s: float = 120.0
     decision_log_dir: str = "logs"
+    # rollout teacher as the live decider (--decider teacher): futures per candidate, rule shots per future, and the
+    # outcome preset (sim.teacher.OUTCOMES); noscore is what the decider datasets are labelled with
+    teacher_rollouts: int = 5
+    teacher_depth: int = 8
+    teacher_outcome: str = "noscore"
 
 
 @dataclass(frozen=True)
