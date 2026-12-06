@@ -15,15 +15,20 @@ pi_ref is the starting policy (base model, or base + --init-adapter, e.g. an SFT
 import argparse
 import glob
 import json
+import os
 import random
 import time
 from pathlib import Path
 
 import torch
 import torch.nn.functional as F
+from tqdm import tqdm
 
 from . import data
 
+# model.train() would otherwise kernelize layers with kernels downloaded from the Hub, which needs a publisher check
+# against the Hub API and crashes the run when that API refuses (HTTP 429 without a token).
+os.environ.setdefault("USE_HUB_KERNELS", "NO")
 
 def completion_text(tokenizer, system, prompt, answer):
     """(prefix, completion) as the chat template renders them; completion includes the end-of-turn token."""
@@ -58,10 +63,14 @@ def answer_logprobs(model, prefix, completions, device):
         ids[i, : len(s)] = torch.tensor(s, device=device)
         mask[i, : len(s)] = 1
         target[i, len(prefix): len(s)] = True
-    logits = model(input_ids=ids, attention_mask=mask).logits[:, :-1].float()
-    labels = ids[:, 1:]
+    # Only the answer tokens need logits: computing them for the whole prompt over a 150k vocabulary costs gigabytes.
+    # logits_to_keep keeps the last `keep` positions, i.e. from the one that predicts the first answer token.
+    start = len(prefix)
+    keep = width - start + 1
+    logits = model(input_ids=ids, attention_mask=mask, logits_to_keep=keep).logits[:, :-1].float()
+    labels = ids[:, start:]
     token_logp = torch.gather(F.log_softmax(logits, dim=-1), 2, labels.unsqueeze(-1)).squeeze(-1)
-    return (token_logp * target[:, 1:]).sum(dim=1)
+    return (token_logp * target[:, start:]).sum(dim=1)
 
 
 def bandit_loss(logp, ref_logp, adv, beta=0.05, mass_weight=0.1):
@@ -94,9 +103,10 @@ def load_model(name, init_adapter, lora_r, lora_alpha, dtype):
 
 
 @torch.no_grad()
-def score(model, encoded, device):
+def score(model, encoded, device, desc="scoring"):
     model.eval()
-    return [answer_logprobs(model, prefix, completions, device).cpu() for prefix, completions in encoded]
+    return [answer_logprobs(model, prefix, completions, device).cpu()
+            for prefix, completions in tqdm(encoded, desc=desc, unit="pos", mininterval=2, dynamic_ncols=True)]
 
 
 def evaluate(examples, logps):
@@ -135,8 +145,9 @@ def train(args):
 
     enc_train = [encode_example(tokenizer, e) for e in train_set]
     enc_held = [encode_example(tokenizer, e) for e in held]
-    ref_train = score(model, enc_train, device)
-    emit({"step": 0, "holdout": evaluate(held, score(model, enc_held, device)), "train_start": evaluate(train_set, ref_train)})
+    ref_train = score(model, enc_train, device, "reference (train)")
+    emit({"step": 0, "holdout": evaluate(held, score(model, enc_held, device, "eval (holdout)")),
+          "train_start": evaluate(train_set, ref_train)})
 
     optimizer = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=args.lr, weight_decay=0.0)
     order = list(range(len(train_set)))
@@ -146,7 +157,8 @@ def train(args):
         rng.shuffle(order)
         model.train()
         running = {}
-        for n, idx in enumerate(order, 1):
+        bar = tqdm(order, desc=f"epoch {epoch + 1}/{args.epochs}", unit="pos", mininterval=2, dynamic_ncols=True)
+        for n, idx in enumerate(bar, 1):
             prefix, completions = enc_train[idx]
             logp = answer_logprobs(model, prefix, completions, device)
             adv = torch.tensor(train_set[idx].advantages, device=device)
@@ -161,13 +173,18 @@ def train(args):
                 step += 1
                 if step % args.log_every == 0:
                     count = args.accum * args.log_every
-                    emit({"step": step, "epoch": epoch, **{k: round(v / count, 4) for k, v in running.items()},
-                          "elapsed_s": round(time.time() - started)})
+                    means = {k: round(v / count, 4) for k, v in running.items()}
+                    bar.set_postfix(step=step, loss=means["loss"], adv=means["expected_adv"], kl=means["kl"])
+                    line = json.dumps({"step": step, "epoch": epoch, **means, "elapsed_s": round(time.time() - started)})
+                    tqdm.write(line)
+                    log.write(line + "\n")
+                    log.flush()
                     running = {}
                 if args.eval_every and step % args.eval_every == 0:
-                    emit({"step": step, "holdout": evaluate(held, score(model, enc_held, device))})
+                    emit({"step": step, "holdout": evaluate(held, score(model, enc_held, device, "eval (holdout)"))})
                     model.train()
-        emit({"step": step, "epoch": epoch, "holdout": evaluate(held, score(model, enc_held, device))})
+        bar.close()
+        emit({"step": step, "epoch": epoch, "holdout": evaluate(held, score(model, enc_held, device, "eval (holdout)"))})
         model.save_pretrained(out / f"adapter_epoch{epoch}")
     model.save_pretrained(out / "adapter")
     tokenizer.save_pretrained(out / "adapter")
