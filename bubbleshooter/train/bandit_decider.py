@@ -24,6 +24,10 @@ Checkpoints: every --save-every optimizer steps, on Ctrl-C and at each epoch end
 position go to <out>/checkpoint, and the reference policy to <out>/reference.pt. The same command plus --resume
 continues where it stopped (same order, same option shuffles, same KL anchor). --time-limit stops cleanly after that
 many seconds, so a long run can go in slices.
+
+--reference runs/<earlier run> reuses that run's reference.pt (and its step-0 holdout metrics) instead of scoring the
+starting policy again, which takes ~15 min on the full dataset. Only arguments that change the training set, the
+option orders or the starting policy must match (REFERENCE_KEYS); lr, beta, epochs and the like may differ.
 """
 import argparse
 import glob
@@ -213,6 +217,10 @@ CHECKPOINT = "checkpoint"
 # arguments that fix the training data, its order and the reference: a resumed run must use the same ones
 RESUME_KEYS = ("data", "model", "init_adapter", "outcome", "min_z", "clip", "holdout", "max_examples", "max_holdout",
                "max_ctx_tokens", "accum", "no_shuffle", "seed", "lora_r", "lora_alpha", "reference_layout")
+# arguments that fix reference.pt: the training set, its option orders and the starting policy (a fresh LoRA starts at
+# zero, so its rank does not matter); --reference may borrow another run's reference only if these match
+REFERENCE_KEYS = ("data", "model", "init_adapter", "outcome", "min_z", "clip", "holdout", "max_examples",
+                  "max_ctx_tokens", "no_shuffle", "seed", "reference_layout")
 # how reference.pt is laid out; runs made before it was scored in the training order have none and cannot be resumed
 REFERENCE_LAYOUT = "shown-order-per-position"
 
@@ -232,7 +240,7 @@ def save_checkpoint(out, model, optimizer, state):
     if tmp.exists():
         shutil.rmtree(tmp)
     tmp.mkdir()
-    model.save_pretrained(tmp / "adapter")
+    model.save_pretrained(tmp / "adapter", save_embedding_layers=False)
     torch.save(optimizer.state_dict(), tmp / "optimizer.pt")
     (tmp / "state.json").write_text(json.dumps(state), encoding="utf-8")
     if old.exists():
@@ -260,12 +268,34 @@ def shown_order(n_options, seed, idx, shuffle):
     return shown
 
 
+def borrowed_reference(source, run_args):
+    """(reference.pt path, its run's step-0 holdout record or None) of run directory `source`, checked against this run."""
+    src = Path(source)
+    if src.is_file():
+        src = src.parent
+    if not (src / "reference.pt").exists() or not (src / "run_args.json").exists():
+        raise SystemExit(f"--reference {source}: needs a run directory with reference.pt and run_args.json")
+    saved = json.loads((src / "run_args.json").read_text(encoding="utf-8"))
+    changed = {k: (saved.get(k), run_args.get(k)) for k in REFERENCE_KEYS if saved.get(k) != run_args.get(k)}
+    if changed:
+        raise SystemExit(f"--reference {source} was scored with different arguments (there, here): {changed}")
+    step0 = None
+    if saved.get("max_holdout") == run_args.get("max_holdout") and (src / "log.jsonl").exists():
+        for line in (src / "log.jsonl").read_text(encoding="utf-8").splitlines():
+            record = json.loads(line)
+            if record.get("step") == 0 and "holdout" in record:
+                step0 = record
+                break
+    return src / "reference.pt", step0
+
+
 def train(args):
     paths = sorted({p for pattern in args.data for p in glob.glob(pattern)})
     if not paths:
         raise SystemExit(f"no files match {args.data}")
     out = Path(args.out)
     run_args = {**vars(args), "reference_layout": REFERENCE_LAYOUT}
+    borrowed = borrowed_reference(args.reference, run_args) if args.reference and not args.resume else None
     if args.resume:
         if not (out / "reference.pt").exists():
             raise SystemExit(f"{out} has no reference.pt: nothing to resume, start without --resume")
@@ -317,6 +347,14 @@ def train(args):
     if args.resume:
         ref_train = torch.load(out / "reference.pt")
         assert len(ref_train) == len(train_set), "reference.pt does not match the training set"
+    elif borrowed:
+        ref_file, step0 = borrowed
+        ref_train = torch.load(ref_file)
+        assert len(ref_train) == len(train_set), f"{ref_file} does not match the training set"
+        shutil.copyfile(ref_file, out / "reference.pt")
+        holdout = step0["holdout"] if step0 else holdout_metrics()
+        emit({"step": 0, "holdout": holdout, "train_start": evaluate(train_set, ref_train),
+              "reference_from": str(ref_file), "holdout_reused": step0 is not None})
     else:
         # reference policy in record order (the shuffled training orders map back to it); saved so a resumed run
         # neither recomputes it nor drifts its KL anchor to the checkpoint
@@ -400,7 +438,7 @@ def train(args):
                     break
                 save(total, "epoch trained, holdout pending")
             emit({"step": step, "epoch": epoch, "holdout": holdout_metrics()})
-            model.save_pretrained(out / f"adapter_epoch{epoch}")
+            model.save_pretrained(out / f"adapter_epoch{epoch}", save_embedding_layers=False)
             epoch, boundary = epoch + 1, 0
             save(0, "epoch done")
             if deadline and time.time() > deadline and epoch < args.epochs:
@@ -416,7 +454,7 @@ def train(args):
         print(f"Stopped ({stopped}). Continue with the same command plus --resume.", flush=True)
         log.close()
         return
-    model.save_pretrained(out / "adapter")
+    model.save_pretrained(out / "adapter", save_embedding_layers=False)
     tokenizer.save_pretrained(out / "adapter")
     copy_decider_config(args.model, out / "adapter")
     if args.merge_out:
@@ -434,6 +472,8 @@ def main():
     parser.add_argument("--init-adapter", help="LoRA to start from; it is also the KL reference")
     parser.add_argument("--out", required=True, help="run directory (new, or an interrupted one with --resume)")
     parser.add_argument("--resume", action="store_true", help="continue the run in --out from its last checkpoint")
+    parser.add_argument("--reference", help="earlier run directory whose reference.pt (same data, model, init adapter, "
+                                            "seed) to reuse instead of scoring it again (~15 min)")
     parser.add_argument("--save-every", type=int, default=100, help="optimizer steps between checkpoints (0: only at epoch ends)")
     parser.add_argument("--time-limit", type=float, default=0, help="seconds; then save a checkpoint and stop (0: no limit)")
     parser.add_argument("--merge-out", help="also save the merged model here (loadable by decider-ai)")
