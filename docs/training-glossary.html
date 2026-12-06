@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Справка по обучению</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a reference sheet for one training pipeline
+   IDEA engineering datasheet: title strip, exact panels, one ruled flow
+   PICTURE the training loop drawn as stations: position → model → policy → loss → step, metrics tapped off the end
+   COLOUR cobalt #1240e0 strip, white, black, pale #eef2ff zones; night #0a0d18
+   TYPE Space Grotesk 700 + Inter
+   LAYOUT strip with title and search; flow full width; sections as two-column term grids; stack below 600px */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0d14,#e8ebf5);--mute:light-dark(#4a5068,#9aa3c0);--zone:light-dark(#eef2ff,#141a33);--line:light-dark(#d5dcf5,#26305a);--co:#1240e0;--co2:light-dark(#1240e0,#7d9bff);--hl:light-dark(#fff3b0,#3a3410)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.strip{background:var(--co);color:#fff;padding-block:28px 24px}
+.strip h1{font-size:clamp(32px,5vw,48px);text-wrap:balance}
+.strip p{margin:8px 0 0;max-width:62ch;color:#dfe6ff}
+.tools{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px;align-items:center}
+#q{font:16px Inter,sans-serif;padding:10px 14px;min-height:44px;width:min(100%,360px);border:2px solid #fff;border-radius:6px;background:#fff;color:#0b0d14}
+#q:focus-visible{outline:3px solid #ffd84a;outline-offset:2px}
+#cnt{color:#dfe6ff;font-size:14px}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:12px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+nav.scroll a{flex:none;color:var(--co2);text-decoration:none;padding:8px 12px;border-radius:6px;font-weight:600;font-size:15px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--zone);outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:2}}
+.flow{background:var(--zone)}
+.flow h2{font-size:24px;margin-bottom:6px}
+.flow>.wrap>p{margin:0 0 18px;color:var(--mute);max-width:70ch}
+.st{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;counter-reset:s}
+.sn{position:relative;background:var(--bg);border:1px solid var(--line);padding:14px 16px 16px;margin-right:22px}
+.sn:not(:last-child)::after{content:"";position:absolute;right:-23px;top:50%;width:22px;height:2px;background:var(--co2)}
+.sn:not(:last-child)::before{content:"";position:absolute;right:-24px;top:calc(50% - 5px);border:6px solid transparent;border-left-color:var(--co2);border-right:0}
+.sn:last-child{margin-right:0}
+.sn b{display:block;font-family:"Space Grotesk",sans-serif;font-size:18px;margin-bottom:4px}
+.sn span{font-size:14px;color:var(--mute);display:block}
+.sn i{font-style:normal;display:inline-block;margin-top:8px;font-size:13px;background:var(--zone);color:var(--co2);padding:2px 8px;border-radius:4px}
+.loop{margin-top:14px;font-size:14px;color:var(--mute)}
+.loop code{color:var(--ink)}
+.met{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:12px;margin-top:18px}
+.m{background:var(--bg);border:1px solid var(--line);padding:12px 14px}
+.m small{display:block;color:var(--mute);font-size:13px}
+.m strong{font-family:"Space Grotesk",sans-serif;font-size:clamp(22px,3vw,30px);white-space:nowrap}
+.m em{font-style:normal;font-size:13px;color:var(--mute)}
+section.band{border-top:1px solid var(--line)}
+section h2{font-size:clamp(26px,3vw,32px);margin-bottom:4px}
+section .lead{color:var(--mute);margin:0 0 18px;max-width:70ch}
+dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px;margin:0}
+.t{padding:14px 0;border-top:1px solid var(--line)}
+dt{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:18px}
+dt small{font-family:Inter,sans-serif;font-weight:400;font-size:14px;color:var(--mute);margin-left:6px}
+dd{margin:4px 0 0;max-width:68ch}
+code{font:14px/1.4 ui-monospace,Consolas,monospace;background:var(--zone);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+.hide{display:none}
+mark{background:var(--hl);color:inherit}
+.empty{color:var(--mute);padding:24px 0}
+footer{color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:900px){.st{grid-template-columns:minmax(0,1fr)}.sn{margin:0 0 22px}.sn:last-child{margin:0}.sn:not(:last-child)::after{right:auto;left:30px;top:auto;bottom:-23px;width:2px;height:22px}.sn:not(:last-child)::before{right:auto;left:25px;top:auto;bottom:-24px;border:6px solid transparent;border-top-color:var(--co2);border-bottom:0}}
+@media(max-width:700px){dl{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.t{transition:background .2s}.t.hit{background:var(--zone)}}
+</style>
+</head>
+<body>
+<header class="band strip"><div class="wrap">
+<h1>Справка по обучению decider</h1>
+<p>Термины, которые встречаются в логах <code style="background:#ffffff22;color:#fff">bandit_decider</code>: данные, модель, процесс, метрики и железо. Цифры взяты из прогонов decider08_v2 и v4.</p>
+<div class="tools"><input id="q" type="search" placeholder="Найти термин: батч, KL, regret…" aria-label="Поиск по терминам" autocomplete="off"><span id="cnt"></span></div>
+</div></header>
+<nav class="scroll" aria-label="Разделы">
+<a href="#flow">Схема</a><a href="#data">Данные</a><a href="#model">Модель</a><a href="#train">Процесс</a><a href="#metrics">Метрики</a><a href="#infra">Железо</a>
+</nav>
+
+<div class="band flow" id="flow"><div class="wrap">
+<h2>Один шаг обучения</h2>
+<p>Так позиция из датасета превращается в обновление весов. Каждое слово на схеме объяснено ниже.</p>
+<div class="st">
+<div class="sn"><b>Позиция</b><span>доска + 2–6 кандидатов с оценкой учителя</span><i>advantage z</i></div>
+<div class="sn"><b>Модель</b><span>decider-0.8b + LoRA читает промпт до «Answer: (»</span><i>логиты букв</i></div>
+<div class="sn"><b>Политика π</b><span>softmax по буквам вариантов</span><i>вероятности</i></div>
+<div class="sn"><b>Loss</b><span>−Σ π·z + β·KL(π‖π_ref)</span><i>одно число</i></div>
+<div class="sn"><b>Шаг</b><span>backward по 16 позициям, AdamW двигает LoRA</span><i>accum = 16</i></div>
+</div>
+<p class="loop">Повторяется для всех позиций (эпоха), каждые <code>--eval-every</code> шагов модель проверяется на holdout.</p>
+<div class="met">
+<div class="m"><small>mean_regret, holdout</small><strong>0.691</strong><br><em>v2 после 2 эпох · база 1.711 · правило 0.625</em></div>
+<div class="m"><small>teacher_accuracy</small><strong>0.549</strong><br><em>база 0.169 · правило 0.652</em></div>
+<div class="m"><small>Скорость, батч 4</small><strong>10.9 поз/с</strong><br><em>батч 1: 5.9 · eval батч 8: 25.2</em></div>
+</div>
+</div></div>
+
+<main id="terms"></main>
+<p class="empty band hide" id="none">Ничего не найдено. Попробуйте другое слово.</p>
+<footer class="band"><div class="wrap">Модель Mapika/decider-0.8b, скрипт <code>bubbleshooter/train/bandit_decider.py</code>, RTX 5060 Ti 16 ГБ. Сравнение в симуляторе пока не проводилось.</div></footer>
+
+<script>
+{
+const S=[
+{id:"data",h:"Данные",lead:"Из чего собран датасет и как он делится.",t:[
+["Позиция","position","Один момент игры: доска, цвет снаряда и список кандидатов, куда можно выстрелить. Одна позиция = один пример для обучения."],
+["Кандидаты","options","Короткий список (обычно 2–6) достижимых клеток, отобранных эвристикой. Модель выбирает одну букву: (A), (B), …"],
+["Учитель","teacher","Медленный перебор с симуляцией: для каждого кандидата доигрывает много партий и оценивает, как долго игра продолжится. Его оценки и есть «правильные ответы»."],
+["Правило","rule / baseline","Простая эвристика без нейросети. Ориентир: если модель хуже правила, она бесполезна. На holdout правило даёт regret 0.625 и точность 0.652."],
+["Advantage (z)","","Насколько кандидат лучше среднего по этой позиции, в единицах стандартной ошибки учителя. Положительный z — хороший ход, отрицательный — плохой. Ограничен значением <code>--clip 3</code>."],
+["min-z","--min-z","Фильтр: позиции, где все кандидаты почти равны (разница меньше 1 SE), выбрасываются — на них нечему учиться."],
+["Train / holdout","--holdout 0.1","Обучающая часть и отложенные 10 % партий. На holdout модель не учится, по нему видно, обобщает ли она, а не запоминает."],
+["Schema 2, .meta.json","","Формат файлов датасета: JSONL с позициями и рядом файл с параметрами генерации (какой учитель, какая цель)."]]},
+{id:"model",h:"Модель",lead:"Что именно обучается и в каком виде сохраняется.",t:[
+["decider-0.8b","Mapika/decider-0.8b","Маленькая модель на базе Qwen3.5 (0.8 млрд параметров): 18 слоёв линейного внимания Gated DeltaNet и 6 слоёв полного внимания. Отвечает одной буквой варианта."],
+["Токен","token","Кусочек текста, с которым работает модель (часть слова, цифра, скобка). Промпт одной позиции — несколько сотен токенов."],
+["Логиты","logits","Сырые оценки модели для каждого возможного следующего токена. Мы читаем только логиты букв вариантов после «Answer: (»."],
+["Softmax","","Превращает логиты в вероятности, которые в сумме дают 1."],
+["Политика (π)","policy","Распределение вероятностей по кандидатам. Модель выбирает вариант с наибольшей π."],
+["LoRA / адаптер","adapter","Вместо всех весов обучаются маленькие добавки (ранг 16) ко всем линейным слоям. Весит десятки мегабайт, обучается быстро и не портит базовую модель. Лежит в <code>runs/…/adapter</code>."],
+["Merged","merged","Адаптер, вшитый в базовую модель: обычная модель без PEFT, готовая к конвертации в GGUF или к LM Studio. Лежит в <code>runs/…/merged</code>."],
+["bf16","bfloat16","16-битный формат чисел: вдвое меньше памяти, чем float32, точности для обучения хватает."]]},
+{id:"train",h:"Процесс обучения",lead:"Из каких шагов состоит прогон и какие ручки можно крутить.",t:[
+["Forward / backward","","Forward — прогон промпта через модель и расчёт ответа. Backward — расчёт градиентов: в какую сторону сдвинуть веса, чтобы loss уменьшился."],
+["Loss","функция потерь","Число, которое обучение минимизирует. Здесь: −Σ π·z (поощряет вероятность на хороших ходах) плюс β·KL (не даёт уйти далеко от исходной модели)."],
+["Шаг","step","Одно обновление весов оптимизатором. В логе <code>step</code> считается в шагах, не в позициях."],
+["accum","--accum 16","Сколько позиций копится перед одним шагом. Градиенты 16 позиций складываются, потом один шаг — так обновление устойчивее."],
+["Батч","--batch-size 4","Сколько позиций обрабатывается за один проход по GPU одновременно. Ускоряет работу (4 → ~10.9 поз/с вместо 5.9), но ест память. Батч 8 без gradient checkpointing не влезает в 16 ГБ. На результат не влияет: шаг всё равно по 16 позициям."],
+["Эпоха","epoch","Один полный проход по всему обучающему набору. v2 обучался 2 эпохи."],
+["Learning rate (lr)","--lr 2e-5","Размер шага: насколько сильно двигать веса за раз. Слишком большой — обучение скачет или ломается, слишком маленький — ползёт."],
+["AdamW","","Оптимизатор: обновляет веса с учётом истории градиентов. Его состояние сохраняется в чекпоинте."],
+["Reference (π_ref)","reference.pt","Политика исходной модели, посчитанная один раз до обучения на тех же позициях и в том же порядке вариантов. С ней сравнивается текущая модель в KL."],
+["KL","Kullback–Leibler","Мера расхождения текущей политики с reference. 0 — модель отвечает как исходная. Растёт, когда модель меняется."],
+["Beta (β)","--beta 0.05","Вес KL в loss: «поводок». Большой β — модель держится ближе к исходной, маленький — смелее меняется, но может переобучиться."],
+["Переобучение","overfitting","Модель всё лучше на train, но на holdout метрики стоят или ухудшаются. Сигнал остановиться или усилить β."]]},
+{id:"metrics",h:"Метрики",lead:"Что смотреть в log.jsonl. Главное — mean_regret на holdout.",t:[
+["expected_adv","","Средний ожидаемый z под текущей политикой на train: Σ π·z. Ориентиры: ~0.02 у базы, 0.79 у v2, 1.37 — если всегда выбирать лучший ход."],
+["mean_regret","holdout","Сколько в среднем (в SE учителя) теряет выбор модели по сравнению с лучшим кандидатом. Меньше — лучше, 0 — идеально. База 1.711, v2 0.691, правило 0.625."],
+["teacher_accuracy","","Доля позиций, где модель выбрала ровно лучший по мнению учителя ход. База 0.169, v2 0.549, правило 0.652."],
+["agrees_with_rule","","Доля совпадений с правилом. Полезно понимать, учится ли модель чему-то своему или просто копирует эвристику."],
+["shortlist_mass","","Сколько вероятности модель кладёт на буквы реальных вариантов, а не на мусор. Должна быть близка к 1."],
+["Проигрыши на 1000 выстрелов","loss rate","Итоговая цель проекта: как часто бот проигрывает в бесконечной игре. Меряется в симуляторе, не в обучении. Для decider ещё не измерялась."]]},
+{id:"infra",h:"Железо и инфраструктура",lead:"Почему обучение настроено именно так на этой машине.",t:[
+["GPU / VRAM","16 ГБ","Видеокарта RTX 5060 Ti и её память. Если память кончается, Windows молча выгружает её в RAM (sysmem fallback) и обучение ползёт в десятки раз медленнее."],
+["CUDA, cu130","","Платформа NVIDIA для вычислений на GPU. cu130 — сборка torch под CUDA 13.0; ставится из отдельного индекса в <code>pyproject.toml</code>."],
+["Blackwell, sm_120","","Поколение видеокарт RTX 50xx и номер его архитектуры. Нужны свежие torch и triton, старые сборки его не знают."],
+["fla, triton","flash-linear-attention","fla — быстрые ядра для слоёв линейного внимания (forward 21.5 поз/с против 14.3 без них). Triton — компилятор этих ядер; на Windows стоит triton-windows 3.8 под torch 2.14."],
+["causal_conv1d","","Ещё одно ускоряющее ядро, под Windows не собирается. Измерено: даёт лишь ~4 % шага, ставить через WSL нет смысла."],
+["Gradient checkpointing","","Экономия памяти: промежуточные результаты не хранятся, а пересчитываются на backward. Медленнее на ~30 %, но позволяет большие батчи."],
+["Чекпоинт, --resume","checkpoint","Сохранение адаптера, оптимизатора, позиции и reference каждые <code>--save-every 100</code> шагов (~0.24 с). После прерывания <code>--resume</code> продолжает с того же места."],
+["--time-limit","","Сам останавливает прогон через заданное время, сохранив чекпоинт. Удобно для ограничения в 10 минут на команду."],
+["Паддинг","padding","Дополнение коротких промптов пустыми токенами слева, чтобы в батче все были одной длины. Маска не даёт модели на них смотреть; проверено, что ответы совпадают с батчем 1."]]}
+];
+const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const main=document.getElementById("terms"),q=document.getElementById("q"),cnt=document.getElementById("cnt"),none=document.getElementById("none");
+main.innerHTML=S.map(s=>`<section class="band" id="${s.id}"><div class="wrap"><h2>${s.h}</h2><p class="lead">${s.lead}</p><dl>${s.t.map(t=>`<div class="t"><dt>${t[0]}${t[1]?`<small>${t[1]}</small>`:""}</dt><dd>${t[2]}</dd></div>`).join("")}</dl></div></section>`).join("");
+const items=[...main.querySelectorAll(".t")];
+items.forEach(el=>{el.dataset.s=el.textContent.toLowerCase();el.dataset.dt=el.querySelector("dt").innerHTML});
+const total=items.length;
+const run=()=>{
+ const v=q.value.trim().toLowerCase();let n=0;
+ items.forEach(el=>{const ok=!v||el.dataset.s.includes(v);el.classList.toggle("hide",!ok);el.classList.toggle("hit",!!v&&ok);if(ok)n++});
+ main.querySelectorAll("section").forEach(s=>s.classList.toggle("hide",!s.querySelector(".t:not(.hide)")));
+ none.classList.toggle("hide",n>0);
+ cnt.textContent=v?`Найдено: ${n} из ${total}`:`${total} терминов`;
+};
+q.addEventListener("input",run);
+q.addEventListener("keydown",e=>{if(e.key==="Escape"){q.value="";run()}});
+run();
+}
+</script>
+</body>
+</html>
